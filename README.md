@@ -11,7 +11,7 @@ ReelGuard is a local-only, native Kotlin Android companion app built around Andr
 - **Target verified:** Google Pixel 8a, Android 17 (SDK 37), Instagram `453.0.0.57.79` (`en`)
 - **General Reels Blocker (M2):** **Verified & active** — blocks Instagram's Reels viewer from the Reels tab, Home feed, Explore, and Profile routes.
 - **DM-Shared Reels (M3):** **Experimental & active** — uses a tight 2,000 ms transition window from a visible DM thread containing a shared-Reel card (`CompatibilityProfile.PIXEL_8A_IG_453`). See [M1 Probe Findings](#m1-probe-findings--dm-guard-limitations) below for exact caveats.
-- **Build & tests:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passing; tested on-device on Pixel 8a.
+- **Build & tests:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passing after persisted mute-restore hardening (`13974a0`); tested on-device on Pixel 8a.
 
 ---
 
@@ -21,7 +21,9 @@ ReelGuard is a local-only, native Kotlin Android companion app built around Andr
 - When `clips_viewer_view_pager` or `clips_media_component` is **visible to the user** (`isVisibleToUser == true`) without a valid DM transition:
   - ReelGuard displays a centered **Reels feed blocked** overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that consumes all touch/swipe gestures underneath.
   - Media audio (`AudioManager.STREAM_MUSIC`) is muted while the blocker is on screen (only if it wasn't already muted by the user) and automatically unmuted when you tap **Back to chat**, switch apps, lock the screen, or open a guarded DM Reel.
+  - **Persisted mute recovery:** `GuardPreferences.mutedMediaStream` records when ReelGuard muted `STREAM_MUSIC` and clears it immediately on unmute, so if Android kills the service mid-block, `GuardAccessibilityService.onServiceConnected()` and `MainActivity.onResume()` automatically restore the stream.
   - Off-screen preloaded tabs inside Instagram's `swipeable_tab_view_pager` are ignored via `isVisibleToUser` so the Home feed, DMs, Stories, and normal posts stay usable.
+  - Selectors remain **exact resource IDs** (no speculative substring matching) to avoid false positives; if an Instagram update renames a view ID, re-run the built-in M1 probe to capture the updated ID.
 
 ### 2. Experimental DM-Shared Reel Guard
 - When **Allow DM-shared Reels (experimental)** is enabled:
