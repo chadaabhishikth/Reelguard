@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -24,11 +25,14 @@ class ReelOverlayController(
     private val onBackRequested: () -> Unit,
 ) {
     private val windowManager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val audioManager = service.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var overlay: View? = null
     private var currentMode: OverlayMode? = null
+    private var mutedMediaStream = false
 
     fun showBlockedViewer() {
         if (overlay != null && currentMode == OverlayMode.BLOCKED) return
+        muteMediaIfNeeded()
         showOverlay(
             mode = OverlayMode.BLOCKED,
             title = service.getString(R.string.blocked_reels_title),
@@ -39,6 +43,7 @@ class ReelOverlayController(
 
     fun showDmGuard() {
         if (overlay != null && currentMode == OverlayMode.DM_GUARD) return
+        unmuteMediaIfNeeded()
         showOverlay(
             mode = OverlayMode.DM_GUARD,
             title = service.getString(R.string.shared_reel_title),
@@ -48,6 +53,7 @@ class ReelOverlayController(
     }
 
     fun clear() {
+        unmuteMediaIfNeeded()
         val view = overlay ?: return
         overlay = null
         currentMode = null
@@ -60,7 +66,7 @@ class ReelOverlayController(
         summary: String,
         darkenFully: Boolean,
     ) {
-        clear()
+        clearViewOnly()
 
         val root = FrameLayout(service).apply {
             // Consume all touches and scroll/drag gestures across the viewer area while
@@ -71,33 +77,31 @@ class ReelOverlayController(
             setBackgroundColor(if (darkenFully) Color.rgb(18, 18, 20) else Color.TRANSPARENT)
         }
 
-        val card = LinearLayout(service).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(Color.rgb(38, 38, 44))
-            }
+        val card = if (mode == OverlayMode.DM_GUARD) {
+            buildCompactDmPill(title)
+        } else {
+            buildFullBlockedCard(title, summary)
         }
-        card.addView(label(title, 20, Color.WHITE))
-        card.addView(label(summary, 15, 0xFFDADAE2.toInt()).apply {
-            setPadding(0, dp(8), 0, dp(12))
-        })
-        card.addView(Button(service).apply {
-            text = service.getString(R.string.back_to_chat)
-            setOnClickListener { onBackRequested() }
-        })
 
-        root.addView(
-            card,
+        val cardParams = if (mode == OverlayMode.DM_GUARD) {
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL,
             ).apply {
-                setMargins(dp(16), dp(24), dp(16), 0)
-            },
-        )
+                setMargins(dp(16), dp(10), dp(16), 0)
+            }
+        } else {
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ).apply {
+                setMargins(dp(24), 0, dp(24), 0)
+            }
+        }
+
+        root.addView(card, cardParams)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -118,6 +122,81 @@ class ReelOverlayController(
         if (runCatching { windowManager.addView(root, params) }.isSuccess) {
             overlay = root
             currentMode = mode
+        }
+    }
+
+    private fun buildCompactDmPill(title: String): LinearLayout =
+        LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(6), dp(8), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(0xD91E1E24.toInt())
+            }
+            addView(
+                label(title, 13, Color.WHITE).apply {
+                    setPadding(0, 0, dp(10), 0)
+                },
+            )
+            addView(
+                Button(service).apply {
+                    text = service.getString(R.string.back_to_chat_short)
+                    textSize = 12f
+                    minHeight = 0
+                    minimumHeight = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(dp(12), dp(4), dp(12), dp(4))
+                    setOnClickListener { onBackRequested() }
+                },
+            )
+        }
+
+    private fun buildFullBlockedCard(title: String, summary: String): LinearLayout =
+        LinearLayout(service).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.rgb(38, 38, 44))
+            }
+            addView(label(title, 20, Color.WHITE))
+            addView(
+                label(summary, 15, 0xFFDADAE2.toInt()).apply {
+                    setPadding(0, dp(8), 0, dp(12))
+                },
+            )
+            addView(
+                Button(service).apply {
+                    text = service.getString(R.string.back_to_chat)
+                    setOnClickListener { onBackRequested() }
+                },
+            )
+        }
+
+    private fun clearViewOnly() {
+        val view = overlay ?: return
+        overlay = null
+        currentMode = null
+        runCatching { windowManager.removeViewImmediate(view) }
+    }
+
+    private fun muteMediaIfNeeded() {
+        if (mutedMediaStream) return
+        if (!audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
+            runCatching {
+                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                mutedMediaStream = true
+            }
+        }
+    }
+
+    private fun unmuteMediaIfNeeded() {
+        if (!mutedMediaStream) return
+        mutedMediaStream = false
+        runCatching {
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
         }
     }
 

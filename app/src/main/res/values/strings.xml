@@ -33,7 +33,8 @@
     <string name="no_diagnostics">No diagnostic transitions recorded yet.</string>
     <string name="blocked_reels_title">Reels feed blocked</string>
     <string name="blocked_reels_summary">Return to the previous screen to continue using Instagram.</string>
-    <string name="shared_reel_title">Shared Reel — scrolling locked</string>
+    <string name="shared_reel_title">Shared Reel locked</string>
     <string name="shared_reel_summary">This experimental guard blocks touch navigation. Return to the conversation when you are done.</string>
     <string name="back_to_chat">Back to chat</string>
+    <string name="back_to_chat_short">Back</string>
 </resources>
