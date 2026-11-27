@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Stylized rounded-square camera frame inside the 66dp safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M39,30 L69,30 A9,9 0 0,1 78,39 L78,69 A9,9 0 0,1 69,78 L39,78 A9,9 0 0,1 30,69 L30,39 A9,9 0 0,1 39,30 Z"
+        android:strokeAlpha="0.88"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.2" />
+
+    <!-- Center lens ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,43 A11,11 0 1,0 54,65 A11,11 0 1,0 54,43 Z"
+        android:strokeAlpha="0.88"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+
+    <!-- Viewfinder dot -->
+    <path
+        android:fillAlpha="0.88"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M67.5,37.5 A2.6,2.6 0 1,0 67.5,42.7 A2.6,2.6 0 1,0 67.5,37.5 Z" />
+
+    <!-- Contrast backing for the X ("into"/block) symbol -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,34 L74,74 M74,34 L34,74"
+        android:strokeColor="#B318181C"
+        android:strokeLineCap="round"
+        android:strokeWidth="10.5" />
+
+    <!-- Crisp white X ("into"/block) symbol -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,34 L74,74 M74,34 L34,74"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="6" />
+</vector>
