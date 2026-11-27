@@ -3,6 +3,7 @@ package app.reelguard.ui
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -119,7 +120,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        restoreMediaMuteIfNeeded()
         refreshStatus()
+    }
+
+    private fun restoreMediaMuteIfNeeded() {
+        if (!preferences.mutedMediaStream) return
+        preferences.mutedMediaStream = false
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        runCatching {
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+        }
     }
 
     private fun refreshStatus() {

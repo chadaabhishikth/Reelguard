@@ -53,7 +53,9 @@ class GuardAccessibilityService : AccessibilityService() {
         diagnostics = LocalDiagnostics(this)
         probe = CompatibilityProbe(this)
         classifier = InstagramScreenClassifier(activeProfile)
-        overlay = ReelOverlayController(this, ::requestBoundedBack)
+        overlay = ReelOverlayController(this, preferences, ::requestBoundedBack)
+        // Recover from an OS kill mid-block so STREAM_MUSIC never stays stuck muted.
+        overlay.clear()
         if (!screenLockReceiverRegistered) {
             registerReceiver(screenLockReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
             screenLockReceiverRegistered = true

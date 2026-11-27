@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.reelguard.R
+import app.reelguard.ui.GuardPreferences
 
 /**
  * Accessibility-owned overlays for the two policy outcomes. They are removed whenever
@@ -22,13 +23,13 @@ import app.reelguard.R
  */
 class ReelOverlayController(
     private val service: AccessibilityService,
+    private val preferences: GuardPreferences,
     private val onBackRequested: () -> Unit,
 ) {
     private val windowManager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val audioManager = service.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var overlay: View? = null
     private var currentMode: OverlayMode? = null
-    private var mutedMediaStream = false
 
     fun showBlockedViewer() {
         if (overlay != null && currentMode == OverlayMode.BLOCKED) return
@@ -183,18 +184,18 @@ class ReelOverlayController(
     }
 
     private fun muteMediaIfNeeded() {
-        if (mutedMediaStream) return
+        if (preferences.mutedMediaStream) return
         if (!audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
             runCatching {
                 audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
-                mutedMediaStream = true
+                preferences.mutedMediaStream = true
             }
         }
     }
 
     private fun unmuteMediaIfNeeded() {
-        if (!mutedMediaStream) return
-        mutedMediaStream = false
+        if (!preferences.mutedMediaStream) return
+        preferences.mutedMediaStream = false
         runCatching {
             audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
         }

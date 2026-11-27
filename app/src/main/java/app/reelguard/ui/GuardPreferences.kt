@@ -22,11 +22,16 @@ class GuardPreferences(context: Context) {
         get() = preferences.getBoolean(KEY_PROBE_ENABLED, false)
         set(value) = preferences.edit().putBoolean(KEY_PROBE_ENABLED, value).apply()
 
+    var mutedMediaStream: Boolean
+        get() = preferences.getBoolean(KEY_MUTED_MEDIA_STREAM, false)
+        set(value) = preferences.edit().putBoolean(KEY_MUTED_MEDIA_STREAM, value).apply()
+
     companion object {
         private const val PREFERENCES_NAME = "guard_preferences"
         private const val KEY_PROTECTION_ENABLED = "protection_enabled"
         private const val KEY_DIAGNOSTICS_ENABLED = "diagnostics_enabled"
         private const val KEY_DM_MODE_ENABLED = "dm_mode_enabled"
         private const val KEY_PROBE_ENABLED = "probe_enabled"
+        private const val KEY_MUTED_MEDIA_STREAM = "muted_media_stream"
     }
 }
