@@ -68,7 +68,7 @@ class ReelOverlayController(
             isClickable = true
             isFocusable = false
             setOnTouchListener { _, _ -> true }
-            setBackgroundColor(if (darkenFully) Color.rgb(18, 18, 20) else 0xB0000000.toInt())
+            setBackgroundColor(if (darkenFully) Color.rgb(18, 18, 20) else Color.TRANSPARENT)
         }
 
         val card = LinearLayout(service).apply {

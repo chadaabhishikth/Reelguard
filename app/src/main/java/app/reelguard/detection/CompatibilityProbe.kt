@@ -26,6 +26,7 @@ class CompatibilityProbe(context: Context) {
         clickedNode: AccessibilityNodeInfo?,
     ) {
         if (root == null) return
+        if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
 
         val now = System.currentTimeMillis()
         if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
@@ -116,11 +117,11 @@ class CompatibilityProbe(context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "compatibility_probe"
         const val KEY_ENTRIES = "entries"
-        const val MAX_ENTRIES = 60
-        const val MAX_IDS_PER_EVENT = 25
-        const val CONTENT_CHANGED_THROTTLE_MS = 1_500L
+        const val MAX_ENTRIES = 20
+        const val MAX_IDS_PER_EVENT = 12
+        const val CONTENT_CHANGED_THROTTLE_MS = 2_500L
         const val INSTAGRAM_ID_PREFIX = "com.instagram.android:id/"
-        val PRIORITY_KEYWORDS = listOf("clips", "reel", "direct", "thread", "message", "chat", "feed")
+        val PRIORITY_KEYWORDS = listOf("direct", "thread", "message", "chat", "reel", "clips", "media", "card", "video")
         val timestampFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
     }
 }

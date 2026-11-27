@@ -45,8 +45,9 @@ class CompatibilityProfileTest {
     }
 
     @Test
-    fun `pixel 8a instagram 453 profile enables general blocking only`() {
+    fun `pixel 8a instagram 453 profile enables general blocking and experimental dm only`() {
         assertTrue(CompatibilityProfile.PIXEL_8A_IG_453.isGeneralBlockingVerified)
         assertFalse(CompatibilityProfile.PIXEL_8A_IG_453.isDmExceptionVerified)
+        assertTrue(CompatibilityProfile.PIXEL_8A_IG_453.isDmExceptionExperimental)
     }
 }

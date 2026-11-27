@@ -11,6 +11,7 @@ package app.reelguard.domain
 class GuardStateMachine(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val dmPermissionLifetimeMs: Long = DEFAULT_DM_PERMISSION_LIFETIME_MS,
+    private val experimentalDmTransitionWindowMs: Long = DEFAULT_EXPERIMENTAL_TRANSITION_WINDOW_MS,
 ) {
     var state: GuardState = GuardState.OUTSIDE_INSTAGRAM
         private set
@@ -33,7 +34,11 @@ class GuardStateMachine(
                 GuardCommand.CLEAR_OVERLAY
             }
 
-            GuardSignal.VerifiedSharedReelActivated -> issueDmPermissionIfInVerifiedChat()
+            GuardSignal.VerifiedSharedReelActivated ->
+                issueDmPermissionIfInVerifiedChat(dmPermissionLifetimeMs)
+
+            GuardSignal.ExperimentalDmCardTransition ->
+                issueDmPermissionIfInVerifiedChat(experimentalDmTransitionWindowMs)
 
             GuardSignal.ReelViewerRecognized -> enterRecognizedReelViewer()
 
@@ -53,13 +58,19 @@ class GuardStateMachine(
             }
 
             GuardSignal.UnknownInstagramScreen -> {
-                if (state == GuardState.BLOCKED_REEL) {
-                    state = GuardState.NORMAL_INSTAGRAM
-                    GuardCommand.CLEAR_OVERLAY
-                } else {
-                    // Do not grant an exception on uncertain UI. A guarded DM session remains
-                    // visible until an explicit exit, content change, or app switch occurs.
-                    GuardCommand.NO_CHANGE
+                when (state) {
+                    GuardState.BLOCKED_REEL,
+                    GuardState.PENDING_DM_REEL -> {
+                        state = GuardState.NORMAL_INSTAGRAM
+                        pendingPermissionExpiresAt = null
+                        GuardCommand.CLEAR_OVERLAY
+                    }
+
+                    else -> {
+                        // Do not grant an exception on uncertain UI. A guarded DM session remains
+                        // visible until an explicit exit, content change, or app switch occurs.
+                        GuardCommand.NO_CHANGE
+                    }
                 }
             }
         }
@@ -74,10 +85,10 @@ class GuardStateMachine(
         else -> GuardCommand.NO_CHANGE
     }
 
-    private fun issueDmPermissionIfInVerifiedChat(): GuardCommand {
+    private fun issueDmPermissionIfInVerifiedChat(lifetimeMs: Long): GuardCommand {
         if (state != GuardState.VERIFIED_CHAT) return GuardCommand.NO_CHANGE
 
-        pendingPermissionExpiresAt = clock() + dmPermissionLifetimeMs
+        pendingPermissionExpiresAt = clock() + lifetimeMs
         state = GuardState.PENDING_DM_REEL
         return GuardCommand.CLEAR_OVERLAY
     }
@@ -123,6 +134,7 @@ class GuardStateMachine(
 
     companion object {
         const val DEFAULT_DM_PERMISSION_LIFETIME_MS = 4_000L
+        const val DEFAULT_EXPERIMENTAL_TRANSITION_WINDOW_MS = 2_000L
     }
 }
 
@@ -140,6 +152,7 @@ enum class GuardSignal {
     NonInstagramForeground,
     VerifiedChatVisible,
     VerifiedSharedReelActivated,
+    ExperimentalDmCardTransition,
     ReelViewerRecognized,
     GuardedReelContentChanged,
     UserReturnedToChat,

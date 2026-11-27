@@ -152,6 +152,47 @@ class GuardStateMachineTest {
         assertEquals(GuardState.NORMAL_INSTAGRAM, machine.state)
     }
 
+    @Test
+    fun `experimental dm transition allows reel within tight window`() {
+        val experimentalMachine = GuardStateMachine(
+            clock = { now },
+            dmPermissionLifetimeMs = 500L,
+            experimentalDmTransitionWindowMs = 200L,
+        )
+        experimentalMachine.dispatch(GuardSignal.InstagramForeground)
+        experimentalMachine.dispatch(GuardSignal.VerifiedChatVisible)
+        experimentalMachine.dispatch(GuardSignal.ExperimentalDmCardTransition)
+        now += 150L
+
+        val result = experimentalMachine.dispatch(GuardSignal.ReelViewerRecognized)
+
+        assertEquals(GuardCommand.SHOW_DM_GUARD, result)
+        assertEquals(GuardState.DM_REEL_GUARDED, experimentalMachine.state)
+    }
+
+    @Test
+    fun `experimental dm transition expires after tight window and clears on leaving chat`() {
+        val experimentalMachine = GuardStateMachine(
+            clock = { now },
+            dmPermissionLifetimeMs = 500L,
+            experimentalDmTransitionWindowMs = 200L,
+        )
+        experimentalMachine.dispatch(GuardSignal.InstagramForeground)
+        experimentalMachine.dispatch(GuardSignal.VerifiedChatVisible)
+        experimentalMachine.dispatch(GuardSignal.ExperimentalDmCardTransition)
+        experimentalMachine.dispatch(GuardSignal.UnknownInstagramScreen)
+        assertEquals(GuardState.NORMAL_INSTAGRAM, experimentalMachine.state)
+
+        experimentalMachine.dispatch(GuardSignal.VerifiedChatVisible)
+        experimentalMachine.dispatch(GuardSignal.ExperimentalDmCardTransition)
+        now += 201L
+
+        val result = experimentalMachine.dispatch(GuardSignal.ReelViewerRecognized)
+
+        assertEquals(GuardCommand.SHOW_BLOCKER, result)
+        assertEquals(GuardState.BLOCKED_REEL, experimentalMachine.state)
+    }
+
     private fun enterInstagram() {
         assertEquals(GuardCommand.CLEAR_OVERLAY, machine.dispatch(GuardSignal.InstagramForeground))
     }

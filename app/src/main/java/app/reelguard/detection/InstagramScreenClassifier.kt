@@ -15,7 +15,8 @@ class InstagramScreenClassifier(
 ) {
     fun isGeneralBlockingReady(): Boolean = profile.isGeneralBlockingVerified
 
-    fun isDmExceptionReady(): Boolean = profile.isDmExceptionVerified
+    fun isDmExceptionReady(): Boolean =
+        profile.isDmExceptionVerified || profile.isDmExceptionExperimental
 
     fun classify(
         root: AccessibilityNodeInfo?,
@@ -29,19 +30,28 @@ class InstagramScreenClassifier(
 
         val resourceIds = mutableSetOf<String>()
         collectResourceIds(root, resourceIds)
-        val dmExceptionAllowed = dmModeEnabled && profile.isDmExceptionVerified
+        val dmExceptionAllowed = dmModeEnabled && isDmExceptionReady()
+        val chatVisible = dmExceptionAllowed && resourceIds.any(profile.chatRootResourceIds::contains)
         val sharedReelWasExplicitlyTapped =
             dmExceptionAllowed &&
+                profile.isDmExceptionVerified &&
                 eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED &&
                 (clickedNode?.viewIdResourceName?.let(profile.sharedReelActivationResourceIds::contains) == true)
+        val experimentalThreadCardVisible =
+            dmExceptionAllowed &&
+                !profile.isDmExceptionVerified &&
+                profile.isDmExceptionExperimental &&
+                chatVisible &&
+                resourceIds.any(profile.sharedReelActivationResourceIds::contains)
 
         return buildList {
-            if (dmExceptionAllowed && resourceIds.any(profile.chatRootResourceIds::contains)) {
+            if (chatVisible) {
                 add(GuardSignal.VerifiedChatVisible)
             }
-            // A card merely being visible is never enough to issue a permission.
             if (sharedReelWasExplicitlyTapped) {
                 add(GuardSignal.VerifiedSharedReelActivated)
+            } else if (experimentalThreadCardVisible) {
+                add(GuardSignal.ExperimentalDmCardTransition)
             }
             if (resourceIds.any(profile.reelViewerResourceIds::contains)) {
                 add(GuardSignal.ReelViewerRecognized)

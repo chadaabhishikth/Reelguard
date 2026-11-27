@@ -9,13 +9,14 @@
     <string name="protection_label">Enable Reel protection</string>
     <string name="dm_mode_label">Allow DM-shared Reels (experimental)</string>
     <string name="dm_mode_summary">Unavailable until this Instagram build passes the on-device compatibility probe.</string>
+    <string name="dm_mode_summary_experimental">Experimental: allows a Reel opened directly from a DM chat with a shared-Reel card (2s transition window). Cannot verify card tap or auto-advance on this build.</string>
     <string name="privacy_title">Your privacy</string>
     <string name="privacy_summary">No Internet permission, account login, analytics, screenshots, or message storage. Accessibility is only used while ReelGuard is enabled.</string>
     <string name="diagnostics_label">Local diagnostic trace</string>
     <string name="diagnostics_summary">Optional: store up to 100 sanitised state transitions on this phone. It never includes message text, usernames, captions, selectors, or screenshots.</string>
     <string name="compatibility_title">Compatibility</string>
     <string name="compatibility_unverified">Unverified — general blocking and DM mode remain off until a profile is tested on your phone.</string>
-    <string name="compatibility_general_only">General blocker active for Instagram %1$s. DM-shared Reel exception stays off (no content-change marker on this build).</string>
+    <string name="compatibility_general_only">General blocker verified for Instagram %1$s. DM-shared Reels: experimental transition guard available (no card-click or uniqueId signal on this build).</string>
     <string name="service_enabled">Accessibility service: enabled</string>
     <string name="service_disabled">Accessibility service: not enabled</string>
     <string name="protection_disabled_summary">Protection is off. Enabling it stores your preference; the service must also be enabled in Android settings.</string>

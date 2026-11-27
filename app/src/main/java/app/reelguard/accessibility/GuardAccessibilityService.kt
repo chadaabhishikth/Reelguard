@@ -29,7 +29,12 @@ class GuardAccessibilityService : AccessibilityService() {
     private lateinit var probe: CompatibilityProbe
     private lateinit var classifier: InstagramScreenClassifier
     private lateinit var overlay: ReelOverlayController
-    private val stateMachine = GuardStateMachine()
+    private val activeProfile = CompatibilityProfile.PIXEL_8A_IG_453
+    private val stateMachine = GuardStateMachine(
+        experimentalDmTransitionWindowMs = activeProfile.experimentalDmTransitionWindowMs
+            .takeIf { it > 0L }
+            ?: GuardStateMachine.DEFAULT_EXPERIMENTAL_TRANSITION_WINDOW_MS,
+    )
     private var guardedContentFingerprint: String? = null
     private var lastBackRequestAtMs = 0L
     private var screenLockReceiverRegistered = false
@@ -47,7 +52,7 @@ class GuardAccessibilityService : AccessibilityService() {
         preferences = GuardPreferences(this)
         diagnostics = LocalDiagnostics(this)
         probe = CompatibilityProbe(this)
-        classifier = InstagramScreenClassifier(CompatibilityProfile.PIXEL_8A_IG_453)
+        classifier = InstagramScreenClassifier(activeProfile)
         overlay = ReelOverlayController(this, ::requestBoundedBack)
         if (!screenLockReceiverRegistered) {
             registerReceiver(screenLockReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -109,7 +114,7 @@ class GuardAccessibilityService : AccessibilityService() {
             )
             signals.forEach { signal ->
                 handle(signal)
-                if (signal == GuardSignal.ReelViewerRecognized) {
+                if (signal == GuardSignal.ReelViewerRecognized && activeProfile.contentChangeDetectionVerified) {
                     evaluateGuardedContent(root)
                 }
             }

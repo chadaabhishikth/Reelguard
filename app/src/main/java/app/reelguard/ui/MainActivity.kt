@@ -100,15 +100,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         val activeProfile = CompatibilityProfile.PIXEL_8A_IG_453
+        val dmAvailable = activeProfile.isDmExceptionVerified || activeProfile.isDmExceptionExperimental
         compatibilityStatus.text = if (activeProfile.isGeneralBlockingVerified) {
             getString(R.string.compatibility_general_only, activeProfile.instagramVersionName)
         } else {
             getString(R.string.compatibility_unverified)
         }
 
-        // Keep the DM exception disabled while `isDmExceptionVerified` is false.
-        dmModeSwitch.isEnabled = activeProfile.isDmExceptionVerified
+        dmModeSwitch.isEnabled = dmAvailable
         dmModeSwitch.visibility = View.VISIBLE
+        if (activeProfile.isDmExceptionExperimental && !activeProfile.isDmExceptionVerified) {
+            findViewById<TextView>(R.id.dm_mode_summary).setText(R.string.dm_mode_summary_experimental)
+        }
+        dmModeSwitch.setOnCheckedChangeListener { _, enabled ->
+            preferences.dmModeEnabled = enabled
+        }
     }
 
     override fun onResume() {
@@ -140,9 +146,17 @@ class MainActivity : AppCompatActivity() {
             preferences.probeEnabled = enabled
         }
 
-        dmModeSwitch.isChecked = false
-        dmModeSwitch.isEnabled = false
-        preferences.dmModeEnabled = false
+        val activeProfile = CompatibilityProfile.PIXEL_8A_IG_453
+        val dmAvailable = activeProfile.isDmExceptionVerified || activeProfile.isDmExceptionExperimental
+        dmModeSwitch.setOnCheckedChangeListener(null)
+        dmModeSwitch.isEnabled = dmAvailable
+        dmModeSwitch.isChecked = dmAvailable && preferences.dmModeEnabled
+        if (!dmAvailable) {
+            preferences.dmModeEnabled = false
+        }
+        dmModeSwitch.setOnCheckedChangeListener { _, enabled ->
+            preferences.dmModeEnabled = enabled
+        }
         accessibilitySettingsButton.isEnabled = consent.isChecked && !serviceEnabled
     }
 
