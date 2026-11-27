@@ -25,9 +25,12 @@ class ReelOverlayController(
 ) {
     private val windowManager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var overlay: View? = null
+    private var currentMode: OverlayMode? = null
 
     fun showBlockedViewer() {
+        if (overlay != null && currentMode == OverlayMode.BLOCKED) return
         showOverlay(
+            mode = OverlayMode.BLOCKED,
             title = service.getString(R.string.blocked_reels_title),
             summary = service.getString(R.string.blocked_reels_summary),
             darkenFully = true,
@@ -35,7 +38,9 @@ class ReelOverlayController(
     }
 
     fun showDmGuard() {
+        if (overlay != null && currentMode == OverlayMode.DM_GUARD) return
         showOverlay(
+            mode = OverlayMode.DM_GUARD,
             title = service.getString(R.string.shared_reel_title),
             summary = service.getString(R.string.shared_reel_summary),
             darkenFully = false,
@@ -45,17 +50,24 @@ class ReelOverlayController(
     fun clear() {
         val view = overlay ?: return
         overlay = null
+        currentMode = null
         runCatching { windowManager.removeViewImmediate(view) }
     }
 
-    private fun showOverlay(title: String, summary: String, darkenFully: Boolean) {
+    private fun showOverlay(
+        mode: OverlayMode,
+        title: String,
+        summary: String,
+        darkenFully: Boolean,
+    ) {
         clear()
 
         val root = FrameLayout(service).apply {
-            // A clickable FrameLayout consumes touches in the viewer area while still
-            // dispatching the explicit Back button to its child.
+            // Consume all touches and scroll/drag gestures across the viewer area while
+            // still letting the child Back button receive clicks.
             isClickable = true
             isFocusable = false
+            setOnTouchListener { _, _ -> true }
             setBackgroundColor(if (darkenFully) Color.rgb(18, 18, 20) else 0xB0000000.toInt())
         }
 
@@ -100,11 +112,12 @@ class ReelOverlayController(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            title = "ReelGuard overlay"
+            setTitle("ReelGuard overlay")
         }
 
         if (runCatching { windowManager.addView(root, params) }.isSuccess) {
             overlay = root
+            currentMode = mode
         }
     }
 
@@ -117,4 +130,9 @@ class ReelOverlayController(
 
     private fun dp(value: Int): Int =
         (value * service.resources.displayMetrics.density).toInt()
+
+    private enum class OverlayMode {
+        BLOCKED,
+        DM_GUARD,
+    }
 }

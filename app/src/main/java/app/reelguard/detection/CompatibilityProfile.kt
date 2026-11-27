@@ -42,5 +42,25 @@ data class CompatibilityProfile(
             contentMarkerResourceIds = emptySet(),
             contentChangeDetectionVerified = false,
         )
+
+        /**
+         * M1-probed profile for Google Pixel 8a / Android 17 (SDK 37) / Instagram 453.0.0.57.79.
+         *
+         * General Reel viewer blocking is verified via visible Clips viewer resource IDs.
+         * DM exception remains disabled because `AccessibilityNodeInfo.uniqueId` is absent
+         * (`uniqueIdNodes=0`) on this build, so content-change detection is not available.
+         */
+        val PIXEL_8A_IG_453 = CompatibilityProfile(
+            instagramVersionName = "453.0.0.57.79",
+            interfaceLanguageTag = "en",
+            chatRootResourceIds = emptySet(),
+            sharedReelActivationResourceIds = emptySet(),
+            reelViewerResourceIds = setOf(
+                "com.instagram.android:id/clips_viewer_view_pager",
+                "com.instagram.android:id/clips_media_component",
+            ),
+            contentMarkerResourceIds = emptySet(),
+            contentChangeDetectionVerified = false,
+        )
     }
 }

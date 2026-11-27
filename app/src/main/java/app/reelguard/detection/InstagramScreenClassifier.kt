@@ -61,7 +61,9 @@ class InstagramScreenClassifier(
     }
 
     private fun collectResourceIds(node: AccessibilityNodeInfo, output: MutableSet<String>) {
-        node.viewIdResourceName?.let(output::add)
+        if (node.isVisibleToUser) {
+            node.viewIdResourceName?.let(output::add)
+        }
         for (index in 0 until node.childCount) {
             node.getChild(index)?.let { child ->
                 collectResourceIds(child, output)

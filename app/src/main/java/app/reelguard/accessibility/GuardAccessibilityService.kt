@@ -1,8 +1,13 @@
 package app.reelguard.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import app.reelguard.detection.CompatibilityProbe
 import app.reelguard.detection.CompatibilityProfile
 import app.reelguard.detection.InstagramScreenClassifier
 import app.reelguard.diagnostics.LocalDiagnostics
@@ -21,50 +26,80 @@ import app.reelguard.ui.GuardPreferences
 class GuardAccessibilityService : AccessibilityService() {
     private lateinit var preferences: GuardPreferences
     private lateinit var diagnostics: LocalDiagnostics
+    private lateinit var probe: CompatibilityProbe
     private lateinit var classifier: InstagramScreenClassifier
     private lateinit var overlay: ReelOverlayController
     private val stateMachine = GuardStateMachine()
     private var guardedContentFingerprint: String? = null
     private var lastBackRequestAtMs = 0L
+    private var screenLockReceiverRegistered = false
+
+    private val screenLockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && ::overlay.isInitialized) {
+                handle(GuardSignal.ScreenLocked)
+            }
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         preferences = GuardPreferences(this)
         diagnostics = LocalDiagnostics(this)
-        classifier = InstagramScreenClassifier(CompatibilityProfile.UNVERIFIED)
+        probe = CompatibilityProbe(this)
+        classifier = InstagramScreenClassifier(CompatibilityProfile.PIXEL_8A_IG_453)
         overlay = ReelOverlayController(this, ::requestBoundedBack)
+        if (!screenLockReceiverRegistered) {
+            registerReceiver(screenLockReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            screenLockReceiverRegistered = true
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!::preferences.isInitialized) return
 
         val packageName = event.packageName?.toString()
+        // Ignore events from ReelGuard's own overlay window so adding the overlay
+        // does not look like leaving Instagram and cause a remove/re-add blink loop.
+        if (packageName == this.packageName) return
+
         if (packageName != INSTAGRAM_PACKAGE) {
-            handle(GuardSignal.NonInstagramForeground)
+            if (packageName != null && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                handle(GuardSignal.NonInstagramForeground)
+            }
             return
         }
 
         if (!preferences.protectionEnabled) {
             handle(GuardSignal.ProtectionDisabled)
-            return
+            if (!preferences.probeEnabled) return
+        } else {
+            handle(GuardSignal.InstagramForeground)
         }
 
-        handle(GuardSignal.InstagramForeground)
+        val shouldInspectForEnforcement =
+            preferences.protectionEnabled && classifier.isGeneralBlockingReady()
+        if (!shouldInspectForEnforcement && !preferences.probeEnabled) return
 
-        // No source node is obtained until a profile contains a tested Reel selector.
-        // This starter build has an unverified profile, so it cannot inspect or block
-        // Instagram yet rather than presenting a false claim of compatibility.
-        if (!classifier.isGeneralBlockingReady()) return
-
-        val root = rootInActiveWindow
+        val root = rootInActiveWindow ?: return
         val clickedNode = if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) event.source else null
         try {
             // Accessibility events can race with an app switch. Do not inspect a tree
             // whose active root no longer belongs to Instagram.
-            if (root?.packageName?.toString() != INSTAGRAM_PACKAGE) {
-                handle(GuardSignal.NonInstagramForeground)
+            val rootPackage = root.packageName?.toString()
+            if (rootPackage != INSTAGRAM_PACKAGE) {
+                if (rootPackage != null && rootPackage != this.packageName) {
+                    handle(GuardSignal.NonInstagramForeground)
+                }
                 return
             }
+
+            if (preferences.probeEnabled) {
+                probe.record(event.eventType, root, clickedNode)
+            }
+
+            // No policy decisions are made until a profile contains a tested Reel selector.
+            if (!shouldInspectForEnforcement) return
 
             val signals = classifier.classify(
                 root = root,
@@ -98,6 +133,10 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        if (screenLockReceiverRegistered) {
+            runCatching { unregisterReceiver(screenLockReceiver) }
+            screenLockReceiverRegistered = false
+        }
         if (::overlay.isInitialized) {
             handle(GuardSignal.ServiceStopped)
         }

@@ -53,9 +53,14 @@ class GuardStateMachine(
             }
 
             GuardSignal.UnknownInstagramScreen -> {
-                // Do not grant an exception on uncertain UI. A recognised guard remains
-                // visible until an explicit exit, content change, or app switch occurs.
-                GuardCommand.NO_CHANGE
+                if (state == GuardState.BLOCKED_REEL) {
+                    state = GuardState.NORMAL_INSTAGRAM
+                    GuardCommand.CLEAR_OVERLAY
+                } else {
+                    // Do not grant an exception on uncertain UI. A guarded DM session remains
+                    // visible until an explicit exit, content change, or app switch occurs.
+                    GuardCommand.NO_CHANGE
+                }
             }
         }
     }

@@ -98,6 +98,60 @@ class GuardStateMachineTest {
         assertEquals(GuardState.BLOCKED_REEL, machine.state)
     }
 
+    @Test
+    fun `screen lock clears guarded session and pending permission`() {
+        enterInstagram()
+        machine.dispatch(GuardSignal.VerifiedChatVisible)
+        machine.dispatch(GuardSignal.VerifiedSharedReelActivated)
+        machine.dispatch(GuardSignal.ReelViewerRecognized)
+
+        val result = machine.dispatch(GuardSignal.ScreenLocked)
+
+        assertEquals(GuardCommand.CLEAR_OVERLAY, result)
+        assertEquals(GuardState.OUTSIDE_INSTAGRAM, machine.state)
+        enterInstagram()
+        assertEquals(GuardCommand.SHOW_BLOCKER, machine.dispatch(GuardSignal.ReelViewerRecognized))
+    }
+
+    @Test
+    fun `returning to chat consumes guarded session and clears overlay`() {
+        enterInstagram()
+        machine.dispatch(GuardSignal.VerifiedChatVisible)
+        machine.dispatch(GuardSignal.VerifiedSharedReelActivated)
+        machine.dispatch(GuardSignal.ReelViewerRecognized)
+
+        val result = machine.dispatch(GuardSignal.UserReturnedToChat)
+
+        assertEquals(GuardCommand.CLEAR_OVERLAY, result)
+        assertEquals(GuardState.VERIFIED_CHAT, machine.state)
+        assertEquals(GuardCommand.SHOW_BLOCKER, machine.dispatch(GuardSignal.ReelViewerRecognized))
+    }
+
+    @Test
+    fun `unknown screen inside guarded viewer does not revoke or grant`() {
+        enterInstagram()
+        machine.dispatch(GuardSignal.VerifiedChatVisible)
+        machine.dispatch(GuardSignal.VerifiedSharedReelActivated)
+        machine.dispatch(GuardSignal.ReelViewerRecognized)
+
+        val result = machine.dispatch(GuardSignal.UnknownInstagramScreen)
+
+        assertEquals(GuardCommand.NO_CHANGE, result)
+        assertEquals(GuardState.DM_REEL_GUARDED, machine.state)
+    }
+
+    @Test
+    fun `leaving blocked reel to non-reel instagram screen clears overlay`() {
+        enterInstagram()
+        assertEquals(GuardCommand.SHOW_BLOCKER, machine.dispatch(GuardSignal.ReelViewerRecognized))
+        assertEquals(GuardState.BLOCKED_REEL, machine.state)
+
+        val result = machine.dispatch(GuardSignal.UnknownInstagramScreen)
+
+        assertEquals(GuardCommand.CLEAR_OVERLAY, result)
+        assertEquals(GuardState.NORMAL_INSTAGRAM, machine.state)
+    }
+
     private fun enterInstagram() {
         assertEquals(GuardCommand.CLEAR_OVERLAY, machine.dispatch(GuardSignal.InstagramForeground))
     }

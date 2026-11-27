@@ -3,6 +3,7 @@ package app.reelguard.ui
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -10,19 +11,27 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import app.reelguard.BuildConfig
 import app.reelguard.R
 import app.reelguard.accessibility.GuardAccessibilityService
+import app.reelguard.detection.CompatibilityProbe
 import app.reelguard.detection.CompatibilityProfile
+import app.reelguard.diagnostics.LocalDiagnostics
 import com.google.android.material.materialswitch.MaterialSwitch
 
 /** Plain View-based setup dashboard. No account, network, or runtime permissions exist. */
 class MainActivity : AppCompatActivity() {
     private lateinit var preferences: GuardPreferences
+    private lateinit var diagnostics: LocalDiagnostics
+    private lateinit var probe: CompatibilityProbe
     private lateinit var protectionSwitch: MaterialSwitch
     private lateinit var diagnosticsSwitch: MaterialSwitch
     private lateinit var dmModeSwitch: MaterialSwitch
+    private lateinit var probeSwitch: MaterialSwitch
     private lateinit var serviceStatus: TextView
+    private lateinit var compatibilityStatus: TextView
     private lateinit var protectionSummary: TextView
     private lateinit var consent: CheckBox
     private lateinit var accessibilitySettingsButton: Button
@@ -31,11 +40,15 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         preferences = GuardPreferences(this)
+        diagnostics = LocalDiagnostics(this)
+        probe = CompatibilityProbe(this)
 
         protectionSwitch = findViewById(R.id.protection_switch)
         diagnosticsSwitch = findViewById(R.id.diagnostics_switch)
         dmModeSwitch = findViewById(R.id.dm_mode_switch)
+        probeSwitch = findViewById(R.id.probe_switch)
         serviceStatus = findViewById(R.id.service_status)
+        compatibilityStatus = findViewById(R.id.compatibility_status)
         protectionSummary = findViewById(R.id.protection_summary)
         consent = findViewById(R.id.accessibility_consent)
         accessibilitySettingsButton = findViewById(R.id.open_accessibility_settings)
@@ -47,16 +60,54 @@ class MainActivity : AppCompatActivity() {
         diagnosticsSwitch.setOnCheckedChangeListener { _, enabled ->
             preferences.diagnosticsEnabled = enabled
         }
+        probeSwitch.setOnCheckedChangeListener { _, enabled ->
+            preferences.probeEnabled = enabled
+        }
         consent.setOnCheckedChangeListener { _, accepted ->
             accessibilitySettingsButton.isEnabled = accepted && !isAccessibilityServiceEnabled()
         }
         accessibilitySettingsButton.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        findViewById<Button>(R.id.export_probe_button).setOnClickListener {
+            sharePlainText(
+                subject = getString(R.string.compatibility_probe_title),
+                body = probe.exportText(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            )
+        }
+        findViewById<Button>(R.id.clear_probe_button).setOnClickListener {
+            probe.clear()
+            Toast.makeText(this, R.string.probe_cleared, Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.export_diagnostics_button).setOnClickListener {
+            val entries = diagnostics.exportText()
+            if (entries.isBlank()) {
+                Toast.makeText(this, R.string.no_diagnostics, Toast.LENGTH_SHORT).show()
+            } else {
+                val report = buildString {
+                    appendLine("ReelGuard Local Diagnostics")
+                    appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                    appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                    appendLine("---")
+                    append(entries)
+                }
+                sharePlainText(getString(R.string.diagnostics_label), report)
+            }
+        }
+        findViewById<Button>(R.id.clear_diagnostics_button).setOnClickListener {
+            diagnostics.clear()
+            Toast.makeText(this, R.string.diagnostics_cleared, Toast.LENGTH_SHORT).show()
+        }
 
-        // The starter profile is deliberately empty. Keep the exception false until a
-        // future phone-tested profile is added and the UI can enable this control.
-        dmModeSwitch.isEnabled = CompatibilityProfile.UNVERIFIED.isDmExceptionVerified
+        val activeProfile = CompatibilityProfile.PIXEL_8A_IG_453
+        compatibilityStatus.text = if (activeProfile.isGeneralBlockingVerified) {
+            getString(R.string.compatibility_general_only, activeProfile.instagramVersionName)
+        } else {
+            getString(R.string.compatibility_unverified)
+        }
+
+        // Keep the DM exception disabled while `isDmExceptionVerified` is false.
+        dmModeSwitch.isEnabled = activeProfile.isDmExceptionVerified
         dmModeSwitch.visibility = View.VISIBLE
     }
 
@@ -83,10 +134,25 @@ class MainActivity : AppCompatActivity() {
             preferences.diagnosticsEnabled = enabled
         }
 
+        probeSwitch.setOnCheckedChangeListener(null)
+        probeSwitch.isChecked = preferences.probeEnabled
+        probeSwitch.setOnCheckedChangeListener { _, enabled ->
+            preferences.probeEnabled = enabled
+        }
+
         dmModeSwitch.isChecked = false
         dmModeSwitch.isEnabled = false
         preferences.dmModeEnabled = false
         accessibilitySettingsButton.isEnabled = consent.isChecked && !serviceEnabled
+    }
+
+    private fun sharePlainText(subject: String, body: String) {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        startActivity(Intent.createChooser(shareIntent, subject))
     }
 
     private fun updateProtectionSummary(enabled: Boolean) {
